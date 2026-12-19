@@ -1,0 +1,6 @@
+{
+  "name": "DPE Food Production & Sales Dashboard",
+  "description": "Integrated F&B and FMCG operations dashboard for production targets, sales forecasts, finished goods stock, master data, role-based access control, global chart settings, and audit logging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
