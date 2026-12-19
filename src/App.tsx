@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import {
   Boxes,
@@ -135,6 +135,7 @@ export default function App() {
   const [appUser, setAppUser] = useState<AuthUserProfile | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const bootstrappedRef = useRef(false);
 
   const [activeNav, setActiveNav] = useState<NavKey>('production');
   const [inputInitialTab, setInputInitialTab] = useState<
@@ -185,6 +186,7 @@ export default function App() {
   // Clear local user profile when signed out
   useEffect(() => {
     if (authReady && !isSignedIn) {
+      bootstrappedRef.current = false;
       setAppUser(null);
       setAuthError(null);
     }
@@ -232,7 +234,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && isSignedIn) {
+    if (authReady && isSignedIn && !bootstrappedRef.current) {
+      bootstrappedRef.current = true;
       setAuthTokenGetter(() => getToken());
       void loadBootstrap();
     }
@@ -247,8 +250,10 @@ export default function App() {
     }
   }, []);
 
+  const userRoleCode = appUser?.roleCode ?? null;
+
   const fetchProduction = useCallback(async () => {
-    if (!appUser || !canAccessNav(appUser.roleCode, 'production')) return;
+    if (!userRoleCode || !canAccessNav(userRoleCode, 'production')) return;
     setDashLoading(true);
     setDashError(null);
     try {
@@ -267,10 +272,10 @@ export default function App() {
     } finally {
       setDashLoading(false);
     }
-  }, [appUser, prodFilters]);
+  }, [userRoleCode, prodFilters]);
 
   const fetchSales = useCallback(async () => {
-    if (!appUser || !canAccessNav(appUser.roleCode, 'sales')) return;
+    if (!userRoleCode || !canAccessNav(userRoleCode, 'sales')) return;
     setDashLoading(true);
     setDashError(null);
     try {
@@ -287,10 +292,10 @@ export default function App() {
     } finally {
       setDashLoading(false);
     }
-  }, [appUser, salesFilters]);
+  }, [userRoleCode, salesFilters]);
 
   const fetchStock = useCallback(async () => {
-    if (!appUser || !canAccessNav(appUser.roleCode, 'stock')) return;
+    if (!userRoleCode || !canAccessNav(userRoleCode, 'stock')) return;
     setDashLoading(true);
     setDashError(null);
     try {
@@ -307,14 +312,14 @@ export default function App() {
     } finally {
       setDashLoading(false);
     }
-  }, [appUser, stockFilters]);
+  }, [userRoleCode, stockFilters]);
 
   useEffect(() => {
-    if (!appUser) return;
+    if (!userRoleCode) return;
     if (activeNav === 'production') void fetchProduction();
     if (activeNav === 'sales') void fetchSales();
     if (activeNav === 'stock') void fetchStock();
-  }, [appUser, activeNav, fetchProduction, fetchSales, fetchStock]);
+  }, [userRoleCode, activeNav, fetchProduction, fetchSales, fetchStock]);
 
   const handleExport = (mod: 'production' | 'sales' | 'stock', format: ExportFormat) => {
     try {
@@ -579,7 +584,7 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Clean single-row top header */}
-        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-4 border-b border-border-subtle bg-canvas/95 px-5 backdrop-blur-xs">
+        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-4 border-b border-border-subtle bg-canvas px-5">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

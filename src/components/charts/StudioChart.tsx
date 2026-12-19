@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -114,12 +114,15 @@ function isDarkColorHex(hex: string): boolean {
   return luminance < 0.5;
 }
 
-interface CustomLabelProps {
+interface LabelContentProps {
   x?: number | string;
   y?: number | string;
   width?: number | string;
   height?: number | string;
   value?: unknown;
+}
+
+interface CustomLabelProps extends LabelContentProps {
   positionMode: Exclude<DataLabelPosition, 'auto'>;
   yOffset: number;
   fontSize: number;
@@ -129,7 +132,7 @@ interface CustomLabelProps {
   isPoint?: boolean;
 }
 
-function PositionedLabel({
+const PositionedLabel = React.memo(function PositionedLabel({
   x = 0,
   y = 0,
   width = 0,
@@ -250,20 +253,30 @@ function PositionedLabel({
       fontWeight={600}
       textAnchor={anchor}
       dominantBaseline={dominant}
-      style={{
-        paintOrder: 'stroke',
-        stroke: haloColor,
-        strokeWidth: 3,
-        strokeLinejoin: 'round',
-        pointerEvents: 'none',
-      }}
+      paintOrder="stroke"
+      stroke={haloColor}
+      strokeWidth={3}
+      strokeLinejoin="round"
+      pointerEvents="none"
     >
       {text}
     </text>
   );
-}
+});
 
-export function StudioChart({
+const HORIZONTAL_MARGIN = { left: 10, right: 36, top: 8, bottom: 8 };
+const BAR_MARGIN_WITH_LABELS = { top: 24, right: 16, left: 0, bottom: 4 };
+const BAR_MARGIN_COMPACT = { top: 8, right: 16, left: 0, bottom: 4 };
+const LINE_MARGIN_WITH_LABELS = { top: 24, right: 20, left: 0, bottom: 4 };
+const LINE_MARGIN_COMPACT = { top: 8, right: 20, left: 0, bottom: 4 };
+const ACTIVE_DOT_PROPS = { r: 5 };
+const DOT_VISIBLE_PROPS = { r: 3.5 };
+const formatHorizontalYTick = (v: unknown) => truncateAxisTick(String(v ?? ''), 20);
+const formatXTickAngled = (v: unknown) => truncateAxisTick(String(v ?? ''), 18);
+const formatXTickFlat = (v: unknown) => truncateAxisTick(String(v ?? ''), 14);
+const RADIUS_NONE: [number, number, number, number] = [0, 0, 0, 0];
+
+export const StudioChart = React.memo(function StudioChart({
   data,
   xKey,
   series,
@@ -295,106 +308,166 @@ export function StudioChart({
   const legendColor = isDark ? '#cbd5e1' : '#334155';
   const labelFontSize = config.dataLabelFontSize ?? 10;
 
-  const tooltipStyle: React.CSSProperties = {
-    backgroundColor: isDark ? '#0f172a' : '#ffffff',
-    border: isDark ? '1px solid #334155' : '1px solid #cbd5e1',
-    borderRadius: '6px',
-    fontSize: '12px',
-    color: isDark ? '#f1f5f9' : '#0f172a',
-    boxShadow: isDark ? 'none' : '0 4px 12px rgba(15, 23, 42, 0.08)',
-  };
+  const tooltipStyle = useMemo<React.CSSProperties>(
+    () => ({
+      backgroundColor: isDark ? '#0f172a' : '#ffffff',
+      border: isDark ? '1px solid #334155' : '1px solid #cbd5e1',
+      borderRadius: '6px',
+      fontSize: '12px',
+      color: isDark ? '#f1f5f9' : '#0f172a',
+      boxShadow: isDark ? 'none' : '0 4px 12px rgba(15, 23, 42, 0.08)',
+    }),
+    [isDark],
+  );
 
-  const formatY = (val: unknown) => {
-    const n = Number(val ?? 0);
-    if (yUnit === '%') return `${n}%`;
-    return config.yAxisFormat === 'compact' ? formatCompactNumber(n) : formatNumber(n);
-  };
+  const formatY = useCallback(
+    (val: unknown) => {
+      const n = Number(val ?? 0);
+      if (yUnit === '%') return `${n}%`;
+      return config.yAxisFormat === 'compact' ? formatCompactNumber(n) : formatNumber(n);
+    },
+    [yUnit, config.yAxisFormat],
+  );
 
-  const formatTip = (val: unknown, name: unknown): [string, string] => {
-    const n = Number(val ?? 0);
-    const label = String(name ?? '');
-    if (valueFormatter) return [valueFormatter(n), label];
-    if (yUnit === '%') return [`${n.toFixed(1)}%`, label];
-    return [formatNumber(n), label];
-  };
+  const formatTip = useCallback(
+    (val: unknown, name: unknown): [string, string] => {
+      const n = Number(val ?? 0);
+      const label = String(name ?? '');
+      if (valueFormatter) return [valueFormatter(n), label];
+      if (yUnit === '%') return [`${n.toFixed(1)}%`, label];
+      return [formatNumber(n), label];
+    },
+    [valueFormatter, yUnit],
+  );
 
   const isStepped =
     config.chartType === 'stepped' ||
     config.chartType === 'stepped_area' ||
     config.chartType === 'composed_stepped';
   const curveType = isStepped ? 'stepAfter' : 'monotone';
-  const dotProps = config.showDots ? { r: 3.5 } : false;
+  const dotProps = config.showDots ? DOT_VISIBLE_PROPS : false;
   const legendVertAlign = config.legendPosition === 'top' ? 'top' : 'bottom';
-  const xTickProps =
-    config.axisAngle === -35
-      ? {
-          angle: -35,
-          textAnchor: 'end' as const,
-          height: 70,
-          interval: 0,
-          tickFormatter: (v: unknown) => truncateAxisTick(String(v ?? ''), 18),
-        }
-      : {
-          angle: 0,
-          textAnchor: 'middle' as const,
-          tickFormatter: (v: unknown) => truncateAxisTick(String(v ?? ''), 14),
-        };
 
-  const labelFmt = (v: unknown) => {
-    const n = Number(v ?? 0);
-    if (n === 0) return '';
-    return yUnit === '%' ? `${n.toFixed(0)}%` : formatCompactNumber(n);
-  };
+  const xTickProps = useMemo(
+    () =>
+      config.axisAngle === -35
+        ? {
+            angle: -35,
+            textAnchor: 'end' as const,
+            height: 70,
+            interval: 0,
+            tickFormatter: formatXTickAngled,
+          }
+        : {
+            angle: 0,
+            textAnchor: 'middle' as const,
+            tickFormatter: formatXTickFlat,
+          },
+    [config.axisAngle],
+  );
 
-  const renderLabelList = (
-    seriesKey: string,
-    defaultPos: Exclude<DataLabelPosition, 'auto'>,
-    isPoint: boolean,
-    seriesFill?: string,
-  ) => {
-    if (!shouldShowLabelForSeries(config, seriesKey, series)) return null;
-    const pos = resolveLabelPosition(config, seriesKey, defaultPos);
-    const off = resolveLabelOffset(config, seriesKey);
-    const isInsideBar =
-      !isPoint && (pos === 'center' || pos === 'insideTop' || pos === 'insideBottom');
-    const perSeriesColor = config.dataLabelColors?.[seriesKey];
-    const customFill = isValidHex(perSeriesColor)
-      ? perSeriesColor
-      : isValidHex(config.dataLabelColor)
-        ? config.dataLabelColor
-        : '';
-    const textFill = customFill || (isInsideBar ? '#ffffff' : labelColor);
-    const haloColor = customFill
-      ? isDarkColorHex(customFill)
-        ? haloLight
-        : haloDark
-      : isInsideBar
-        ? seriesFill || (isDark ? haloDark : haloLight)
-        : isDark
-          ? haloDark
-          : haloLight;
+  const labelFmt = useCallback(
+    (v: unknown) => {
+      const n = Number(v ?? 0);
+      if (n === 0) return '';
+      return yUnit === '%' ? `${n.toFixed(0)}%` : formatCompactNumber(n);
+    },
+    [yUnit],
+  );
 
-    return (
-      <LabelList
-        dataKey={seriesKey}
-        content={(props) => (
-          <PositionedLabel
-            x={props.x}
-            y={props.y}
-            width={props.width}
-            height={props.height}
-            value={props.value}
-            positionMode={pos}
-            yOffset={off}
-            fontSize={labelFontSize}
-            fill={textFill}
-            haloColor={haloColor}
-            formatter={labelFmt}
-            isPoint={isPoint}
-          />
-        )}
-      />
-    );
+  const legendWrapperStyle = useMemo<React.CSSProperties>(
+    () => ({
+      fontSize: '12px',
+      color: legendColor,
+      paddingTop: legendVertAlign === 'bottom' ? '8px' : 0,
+      paddingBottom: legendVertAlign === 'top' ? '10px' : 0,
+    }),
+    [legendColor, legendVertAlign],
+  );
+
+  // Build stable per-series LabelList render functions so Recharts never remounts labels across renders
+  const labelRenderers = useMemo(() => {
+    const map = new Map<string, (props: LabelContentProps) => React.ReactElement | null>();
+    if (!config.showDataLabels) return map;
+
+    const chartType = config.chartType;
+    const barLikeSeries = series.filter((s) => (s.role ?? 'bar') === 'bar');
+    const lineLikeSeries = series.filter((s) => s.role === 'line');
+    const effBars = barLikeSeries.length > 0 ? barLikeSeries : series.slice(0, 1);
+    const effLines =
+      lineLikeSeries.length > 0 ? lineLikeSeries : barLikeSeries.length > 0 ? [] : series.slice(1);
+
+    const register = (
+      s: SeriesDescriptor,
+      defaultPos: Exclude<DataLabelPosition, 'auto'>,
+      isPoint: boolean,
+    ) => {
+      if (!shouldShowLabelForSeries(config, s.key, series)) return;
+      const seriesFill = resolveSeriesColor(config, s);
+      const pos = resolveLabelPosition(config, s.key, defaultPos);
+      const off = resolveLabelOffset(config, s.key);
+      const isInsideBar =
+        !isPoint && (pos === 'center' || pos === 'insideTop' || pos === 'insideBottom');
+      const perSeriesColor = config.dataLabelColors?.[s.key];
+      const customFill = isValidHex(perSeriesColor)
+        ? perSeriesColor
+        : isValidHex(config.dataLabelColor)
+          ? config.dataLabelColor
+          : '';
+      const textFill = customFill || (isInsideBar ? '#ffffff' : labelColor);
+      const haloColor = customFill
+        ? isDarkColorHex(customFill)
+          ? haloLight
+          : haloDark
+        : isInsideBar
+          ? seriesFill || (isDark ? haloDark : haloLight)
+          : isDark
+            ? haloDark
+            : haloLight;
+
+      map.set(s.key, (props: LabelContentProps) => (
+        <PositionedLabel
+          x={props.x}
+          y={props.y}
+          width={props.width}
+          height={props.height}
+          value={props.value}
+          positionMode={pos}
+          yOffset={off}
+          fontSize={labelFontSize}
+          fill={textFill}
+          haloColor={haloColor}
+          formatter={labelFmt}
+          isPoint={isPoint}
+        />
+      ));
+    };
+
+    if (chartType === 'horizontal_bar') {
+      series.forEach((s) => register(s, 'right', false));
+    } else if (chartType === 'stacked_bar') {
+      series.forEach((s, idx) => register(s, idx === series.length - 1 ? 'top' : 'center', false));
+    } else if (chartType === 'bar') {
+      series.forEach((s) => register(s, 'top', false));
+    } else if (
+      chartType === 'line' ||
+      chartType === 'stepped' ||
+      chartType === 'area' ||
+      chartType === 'stepped_area'
+    ) {
+      series.forEach((s, idx) => register(s, idx % 2 === 0 ? 'top' : 'bottom', true));
+    } else {
+      effBars.forEach((s) => register(s, composeStackBars ? 'center' : 'insideTop', false));
+      effLines.forEach((s) => register(s, 'top', true));
+    }
+
+    return map;
+  }, [config, series, composeStackBars, isDark, labelColor, labelFontSize, labelFmt]);
+
+  const renderLabelList = (seriesKey: string) => {
+    const contentFn = labelRenderers.get(seriesKey);
+    if (!contentFn) return null;
+    return <LabelList key={`lbl_${seriesKey}`} dataKey={seriesKey} content={contentFn} />;
   };
 
   const renderGrid = () =>
@@ -402,29 +475,27 @@ export function StudioChart({
 
   const renderLegend = () =>
     config.showLegend ? (
-      <Legend
-        verticalAlign={legendVertAlign}
-        wrapperStyle={{
-          fontSize: '12px',
-          color: legendColor,
-          paddingTop: legendVertAlign === 'bottom' ? '8px' : 0,
-          paddingBottom: legendVertAlign === 'top' ? '10px' : 0,
-        }}
-      />
+      <Legend verticalAlign={legendVertAlign} wrapperStyle={legendWrapperStyle} />
     ) : null;
 
-  const renderTooltip = () => (
-    <Tooltip contentStyle={tooltipStyle} formatter={formatTip} />
-  );
+  const renderTooltip = () => <Tooltip contentStyle={tooltipStyle} formatter={formatTip} />;
 
-  const chartMarginTop = config.showDataLabels ? 24 : 8;
+  const barMargin = config.showDataLabels ? BAR_MARGIN_WITH_LABELS : BAR_MARGIN_COMPACT;
+  const lineMargin = config.showDataLabels ? LINE_MARGIN_WITH_LABELS : LINE_MARGIN_COMPACT;
+  const wrapperStyle = useMemo<React.CSSProperties>(() => ({ height }), [height]);
 
   // Horizontal Bar
   if (config.chartType === 'horizontal_bar') {
+    const barRadius: [number, number, number, number] = [
+      0,
+      config.barRadius,
+      config.barRadius,
+      0,
+    ];
     return (
-      <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ left: 10, right: 36, top: 8, bottom: 8 }}>
+      <div style={wrapperStyle} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+          <BarChart data={data} layout="vertical" margin={HORIZONTAL_MARGIN}>
             {renderGrid()}
             <XAxis type="number" stroke={axisColor} fontSize={11} tickFormatter={formatY} />
             <YAxis
@@ -433,7 +504,7 @@ export function StudioChart({
               width={136}
               stroke={axisColor}
               fontSize={11}
-              tickFormatter={(v) => truncateAxisTick(String(v ?? ''), 20)}
+              tickFormatter={formatHorizontalYTick}
             />
             {renderTooltip()}
             {renderLegend()}
@@ -445,13 +516,14 @@ export function StudioChart({
                   dataKey={s.key}
                   name={s.label}
                   fill={color}
-                  radius={[0, config.barRadius, config.barRadius, 0]}
+                  radius={barRadius}
                   barSize={series.length === 1 ? 20 : undefined}
+                  isAnimationActive={false}
                 >
                   {barCellColors &&
                     series.length === 1 &&
                     barCellColors.map((hex, i) => <Cell key={i} fill={hex} />)}
-                  {renderLabelList(s.key, 'right', false, color)}
+                  {renderLabelList(s.key)}
                 </Bar>
               );
             })}
@@ -463,10 +535,16 @@ export function StudioChart({
 
   // Stacked Bar
   if (config.chartType === 'stacked_bar') {
+    const topRadius: [number, number, number, number] = [
+      config.barRadius,
+      config.barRadius,
+      0,
+      0,
+    ];
     return (
-      <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: chartMarginTop, right: 16, left: 0, bottom: 4 }}>
+      <div style={wrapperStyle} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+          <BarChart data={data} margin={barMargin}>
             {renderGrid()}
             <XAxis dataKey={xKey} stroke={axisColor} fontSize={11} {...xTickProps} />
             <YAxis stroke={axisColor} fontSize={11} tickFormatter={formatY} />
@@ -481,19 +559,11 @@ export function StudioChart({
                   name={s.label}
                   stackId="stack"
                   fill={color}
-                  radius={
-                    idx === series.length - 1
-                      ? [config.barRadius, config.barRadius, 0, 0]
-                      : [0, 0, 0, 0]
-                  }
+                  radius={idx === series.length - 1 ? topRadius : RADIUS_NONE}
                   maxBarSize={46}
+                  isAnimationActive={false}
                 >
-                  {renderLabelList(
-                    s.key,
-                    idx === series.length - 1 ? 'top' : 'center',
-                    false,
-                    color,
-                  )}
+                  {renderLabelList(s.key)}
                 </Bar>
               );
             })}
@@ -505,10 +575,16 @@ export function StudioChart({
 
   // Grouped Vertical Bar
   if (config.chartType === 'bar') {
+    const topRadius: [number, number, number, number] = [
+      config.barRadius,
+      config.barRadius,
+      0,
+      0,
+    ];
     return (
-      <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: chartMarginTop, right: 16, left: 0, bottom: 4 }}>
+      <div style={wrapperStyle} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+          <BarChart data={data} margin={barMargin}>
             {renderGrid()}
             <XAxis dataKey={xKey} stroke={axisColor} fontSize={11} {...xTickProps} />
             <YAxis stroke={axisColor} fontSize={11} tickFormatter={formatY} />
@@ -522,13 +598,14 @@ export function StudioChart({
                   dataKey={s.key}
                   name={s.label}
                   fill={color}
-                  radius={[config.barRadius, config.barRadius, 0, 0]}
+                  radius={topRadius}
                   maxBarSize={42}
+                  isAnimationActive={false}
                 >
                   {barCellColors &&
                     series.length === 1 &&
                     barCellColors.map((hex, i) => <Cell key={i} fill={hex} />)}
-                  {renderLabelList(s.key, 'top', false, color)}
+                  {renderLabelList(s.key)}
                 </Bar>
               );
             })}
@@ -541,15 +618,15 @@ export function StudioChart({
   // Line or Stepped Line
   if (config.chartType === 'line' || config.chartType === 'stepped') {
     return (
-      <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: chartMarginTop, right: 20, left: 0, bottom: 4 }}>
+      <div style={wrapperStyle} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+          <LineChart data={data} margin={lineMargin}>
             {renderGrid()}
             <XAxis dataKey={xKey} stroke={axisColor} fontSize={11} {...xTickProps} />
             <YAxis stroke={axisColor} fontSize={11} tickFormatter={formatY} />
             {renderTooltip()}
             {renderLegend()}
-            {series.map((s, idx) => (
+            {series.map((s) => (
               <Line
                 key={s.key}
                 type={curveType}
@@ -558,9 +635,10 @@ export function StudioChart({
                 stroke={resolveSeriesColor(config, s)}
                 strokeWidth={config.strokeWidth}
                 dot={dotProps}
-                activeDot={{ r: 5 }}
+                activeDot={ACTIVE_DOT_PROPS}
+                isAnimationActive={false}
               >
-                {renderLabelList(s.key, idx % 2 === 0 ? 'top' : 'bottom', true)}
+                {renderLabelList(s.key)}
               </Line>
             ))}
           </LineChart>
@@ -572,15 +650,15 @@ export function StudioChart({
   // Area or Stepped Area
   if (config.chartType === 'area' || config.chartType === 'stepped_area') {
     return (
-      <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: chartMarginTop, right: 20, left: 0, bottom: 4 }}>
+      <div style={wrapperStyle} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+          <AreaChart data={data} margin={lineMargin}>
             {renderGrid()}
             <XAxis dataKey={xKey} stroke={axisColor} fontSize={11} {...xTickProps} />
             <YAxis stroke={axisColor} fontSize={11} tickFormatter={formatY} />
             {renderTooltip()}
             {renderLegend()}
-            {series.map((s, idx) => {
+            {series.map((s) => {
               const c = resolveSeriesColor(config, s);
               return (
                 <Area
@@ -593,8 +671,9 @@ export function StudioChart({
                   fillOpacity={config.fillOpacity}
                   strokeWidth={config.strokeWidth}
                   dot={dotProps}
+                  isAnimationActive={false}
                 >
-                  {renderLabelList(s.key, idx % 2 === 0 ? 'top' : 'bottom', true)}
+                  {renderLabelList(s.key)}
                 </Area>
               );
             })}
@@ -610,11 +689,17 @@ export function StudioChart({
   const effectiveBarSeries = barSeries.length > 0 ? barSeries : series.slice(0, 1);
   const effectiveLineSeries =
     lineSeries.length > 0 ? lineSeries : barSeries.length > 0 ? [] : series.slice(1);
+  const topRadius: [number, number, number, number] = [
+    config.barRadius,
+    config.barRadius,
+    0,
+    0,
+  ];
 
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: chartMarginTop, right: 20, left: 0, bottom: 4 }}>
+    <div style={wrapperStyle} className="w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={150}>
+        <ComposedChart data={data} margin={lineMargin}>
           {renderGrid()}
           <XAxis dataKey={xKey} stroke={axisColor} fontSize={11} {...xTickProps} />
           <YAxis stroke={axisColor} fontSize={11} tickFormatter={formatY} />
@@ -631,17 +716,13 @@ export function StudioChart({
                 fill={color}
                 radius={
                   composeStackBars && idx < effectiveBarSeries.length - 1
-                    ? [0, 0, 0, 0]
-                    : [config.barRadius, config.barRadius, 0, 0]
+                    ? RADIUS_NONE
+                    : topRadius
                 }
                 maxBarSize={42}
+                isAnimationActive={false}
               >
-                {renderLabelList(
-                  s.key,
-                  composeStackBars ? 'center' : 'insideTop',
-                  false,
-                  color,
-                )}
+                {renderLabelList(s.key)}
               </Bar>
             );
           })}
@@ -654,16 +735,17 @@ export function StudioChart({
               stroke={resolveSeriesColor(config, s)}
               strokeWidth={config.strokeWidth}
               dot={dotProps}
-              activeDot={{ r: 5 }}
+              activeDot={ACTIVE_DOT_PROPS}
+              isAnimationActive={false}
             >
-              {renderLabelList(s.key, 'top', true)}
+              {renderLabelList(s.key)}
             </Line>
           ))}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});
 
 export function DownloadChartButton({
   targetRef,

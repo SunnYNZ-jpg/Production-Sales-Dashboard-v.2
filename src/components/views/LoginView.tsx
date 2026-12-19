@@ -9,6 +9,7 @@ export function LoginView({
   clerkConfigured = true,
   missingPublishable = false,
   missingSecret = false,
+  clerkDomain = null,
   signedInError = false,
   onRetry,
   onSignOut,
@@ -17,6 +18,7 @@ export function LoginView({
   clerkConfigured?: boolean;
   missingPublishable?: boolean;
   missingSecret?: boolean;
+  clerkDomain?: string | null;
   signedInError?: boolean;
   onRetry?: () => void;
   onSignOut?: () => void;
@@ -99,9 +101,24 @@ export function LoginView({
               </h2>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
-              Autentikasi aplikasi sudah dialihkan ke <strong>Clerk</strong>. Tambahkan dua kunci
-              berikut dari dashboard Clerk Anda pada panel <strong>Settings → Secrets</strong>,
-              lalu muat ulang halaman ini.
+              {errorMessage ? (
+                <>
+                  Instance Clerk{' '}
+                  {clerkDomain ? (
+                    <code className="font-mono font-semibold text-ink-primary">{clerkDomain}</code>
+                  ) : null}{' '}
+                  tidak dapat diakses atau mengembalikan error{' '}
+                  <strong className="text-red-600 dark:text-red-400">{errorMessage}</strong>.
+                  Periksa apakah instance masih aktif di dashboard Clerk, lalu perbarui kedua kunci
+                  pada panel <strong>Settings → Secrets</strong>.
+                </>
+              ) : (
+                <>
+                  Autentikasi aplikasi sudah dialihkan ke <strong>Clerk</strong>. Tambahkan dua
+                  kunci berikut dari dashboard Clerk Anda pada panel{' '}
+                  <strong>Settings → Secrets</strong>, lalu muat ulang halaman ini.
+                </>
+              )}
             </p>
 
             <div className="mt-4 space-y-2.5 text-xs">
@@ -149,6 +166,19 @@ export function LoginView({
               <li>Salin Publishable Key dan Secret Key dari menu API Keys.</li>
               <li>Masukkan kedua kunci ke panel Secrets, lalu segarkan pratinjau.</li>
             </ol>
+
+            {onRetry && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex h-8 items-center gap-2 rounded-md bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-500"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Coba Lagi
+                </button>
+              </div>
+            )}
 
             <p className="mt-4 border-t border-border-subtle pt-3 text-[11px] text-ink-muted">
               Akun Anda yang sudah terdaftar di PostgreSQL (berdasarkan email) akan otomatis

@@ -13,6 +13,8 @@ interface AuthConfigResponse {
   hasPublishableKey: boolean;
   hasSecretKey: boolean;
   publishableKey: string | null;
+  clerkDomain?: string | null;
+  instanceError?: string | null;
 }
 
 function ClerkBootstrap() {
@@ -20,9 +22,13 @@ function ClerkBootstrap() {
   const [ready, setReady] = useState(false);
   const [publishableKey, setPublishableKey] = useState<string>(buildTimeKey || '');
   const [hasSecretKey, setHasSecretKey] = useState<boolean>(false);
+  const [clerkDomain, setClerkDomain] = useState<string | null>(null);
+  const [instanceError, setInstanceError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setReady(false);
     async function loadAuthConfig() {
       try {
         const res = await fetch('/api/config/auth');
@@ -33,6 +39,8 @@ function ClerkBootstrap() {
               setPublishableKey(data.publishableKey);
             }
             setHasSecretKey(Boolean(data.hasSecretKey));
+            setClerkDomain(data.clerkDomain ?? null);
+            setInstanceError(data.instanceError ?? null);
           }
         }
       } catch (err) {
@@ -45,18 +53,21 @@ function ClerkBootstrap() {
     return () => {
       cancelled = true;
     };
-  }, [buildTimeKey]);
+  }, [buildTimeKey, attempt]);
 
   if (!ready) {
     return <FullScreenLoader label="Menyiapkan autentikasi DPE Food..." />;
   }
 
-  if (!publishableKey || !hasSecretKey) {
+  if (!publishableKey || !hasSecretKey || instanceError) {
     return (
       <LoginView
         clerkConfigured={false}
         missingPublishable={!publishableKey}
         missingSecret={!hasSecretKey}
+        clerkDomain={clerkDomain}
+        errorMessage={instanceError}
+        onRetry={() => setAttempt((a) => a + 1)}
       />
     );
   }

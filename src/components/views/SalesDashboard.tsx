@@ -27,6 +27,15 @@ import {
 } from '../charts/StudioChart.tsx';
 import { EmptyState, KpiRow, Panel, TableSkeleton } from '../ui/Primitives.tsx';
 
+const SALES_TREND_SERIES: SeriesDescriptor[] = [
+  { key: 'actual', label: 'Actual Sales', defaultColor: '#22c55e', role: 'bar' },
+  { key: 'forecast', label: 'Forecast', defaultColor: '#f59e0b', role: 'line' },
+];
+
+const SALES_CATEGORY_SERIES: SeriesDescriptor[] = [
+  { key: 'actual', label: 'Actual Sales', defaultColor: '#38bdf8' },
+];
+
 export function SalesDashboard({
   data,
   loading,
@@ -77,26 +86,18 @@ export function SalesDashboard({
     );
   }, [data, search]);
 
-  const trendSeries: SeriesDescriptor[] = [
-    { key: 'actual', label: 'Actual Sales', defaultColor: '#22c55e', role: 'bar' },
-    { key: 'forecast', label: 'Forecast', defaultColor: '#f59e0b', role: 'line' },
-  ];
-
-  const categorySeries: SeriesDescriptor[] = [
-    { key: 'actual', label: 'Actual Sales', defaultColor: '#38bdf8' },
-  ];
-
   const categoryCellColors = useMemo(
     () =>
       (data?.byCategory ?? []).map(
         (c) => chartConfigs.sales_by_category.seriesColors[c.code] || c.colorHex,
       ),
-    [data, chartConfigs.sales_by_category.seriesColors],
+    [data?.byCategory, chartConfigs.sales_by_category.seriesColors],
   );
 
+  const salesCategories = data?.salesCategories;
   const skuStackedSeries = useMemo<SeriesDescriptor[]>(() => {
-    if (!data) return [];
-    const cats = data.salesCategories.map((sc) => ({
+    if (!salesCategories) return [];
+    const cats = salesCategories.map((sc) => ({
       key: `cat_${sc.code}`,
       label: sc.name,
       defaultColor: sc.colorHex,
@@ -106,7 +107,7 @@ export function SalesDashboard({
       ...cats,
       { key: 'forecast', label: 'Forecast', defaultColor: '#f59e0b', role: 'line' as const },
     ];
-  }, [data]);
+  }, [salesCategories]);
 
   const notifyPng = (ok: boolean, label: string) => {
     onNotify(ok ? 'success' : 'error', ok ? `Gambar "${label}" berhasil diunduh.` : 'Gagal mengunduh gambar grafik.');
@@ -186,7 +187,7 @@ export function SalesDashboard({
                       onOpenCustomize({
                         chartId: 'sales_trend',
                         title: 'Monthly Sales Trend',
-                        series: trendSeries,
+                        series: SALES_TREND_SERIES,
                         allowedTypes: [
                           'composed',
                           'composed_stepped',
@@ -215,7 +216,7 @@ export function SalesDashboard({
                   <StudioChart
                     data={data.monthlyTrend as Array<Record<string, unknown>>}
                     xKey="label"
-                    series={trendSeries}
+                    series={SALES_TREND_SERIES}
                     config={chartConfigs.sales_trend}
                     height={295}
                   />
@@ -243,7 +244,7 @@ export function SalesDashboard({
                         onOpenCustomize({
                           chartId: 'sales_by_category',
                           title: 'Sales by Category',
-                          series: categorySeries,
+                          series: SALES_CATEGORY_SERIES,
                           allowedTypes: ['horizontal_bar', 'bar', 'line', 'stepped', 'area'],
                         })
                       }
@@ -255,7 +256,7 @@ export function SalesDashboard({
                   <StudioChart
                     data={data.byCategory as Array<Record<string, unknown>>}
                     xKey="name"
-                    series={categorySeries}
+                    series={SALES_CATEGORY_SERIES}
                     config={chartConfigs.sales_by_category}
                     height={190}
                     barCellColors={categoryCellColors}

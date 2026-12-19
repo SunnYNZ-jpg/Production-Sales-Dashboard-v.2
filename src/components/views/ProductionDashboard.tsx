@@ -22,9 +22,19 @@ import {
   CustomizeChartButton,
   DownloadChartButton,
   StudioChart,
+  type SeriesDescriptor,
   type StudioDrawerTarget,
 } from '../charts/StudioChart.tsx';
 import { EmptyState, KpiRow, Panel, TableSkeleton } from '../ui/Primitives.tsx';
+
+const PROD_TREND_SERIES: SeriesDescriptor[] = [
+  { key: 'actual', label: 'Aktual', defaultColor: '#22c55e', role: 'bar' },
+  { key: 'target', label: 'Target', defaultColor: '#60a5fa', role: 'line' },
+];
+
+const PROD_ACH_SERIES: SeriesDescriptor[] = [
+  { key: 'pct', label: 'Achievement (%)', defaultColor: '#38bdf8' },
+];
 
 export function ProductionDashboard({
   data,
@@ -77,11 +87,6 @@ export function ProductionDashboard({
         r.categoryName.toLowerCase().includes(q),
     );
   }, [data, search]);
-
-  const trendSeries = [
-    { key: 'actual', label: 'Aktual', defaultColor: '#22c55e', role: 'bar' as const },
-    { key: 'target', label: 'Target', defaultColor: '#60a5fa', role: 'line' as const },
-  ];
 
   const achData = useMemo(
     () =>
@@ -176,7 +181,7 @@ export function ProductionDashboard({
                       onOpenCustomize({
                         chartId: 'prod_trend',
                         title: 'Production Trend',
-                        series: trendSeries,
+                        series: PROD_TREND_SERIES,
                         allowedTypes: [
                           'composed',
                           'composed_stepped',
@@ -205,7 +210,7 @@ export function ProductionDashboard({
                   <StudioChart
                     data={data.trend as Array<Record<string, unknown>>}
                     xKey="label"
-                    series={trendSeries}
+                    series={PROD_TREND_SERIES}
                     config={chartConfigs.prod_trend}
                     height={295}
                   />
@@ -231,7 +236,7 @@ export function ProductionDashboard({
                       onOpenCustomize({
                         chartId: 'prod_by_product',
                         title: 'Target vs Actual per Product',
-                        series: trendSeries,
+                        series: PROD_TREND_SERIES,
                         allowedTypes: [
                           'composed',
                           'composed_stepped',
@@ -258,7 +263,7 @@ export function ProductionDashboard({
                   <StudioChart
                     data={data.byProduct as Array<Record<string, unknown>>}
                     xKey="productName"
-                    series={trendSeries}
+                    series={PROD_TREND_SERIES}
                     config={chartConfigs.prod_by_product}
                     height={305}
                   />
@@ -288,7 +293,7 @@ export function ProductionDashboard({
                       onOpenCustomize({
                         chartId: 'prod_achievement',
                         title: 'Achievement per Product',
-                        series: [{ key: 'pct', label: 'Achievement (%)', defaultColor: '#38bdf8' }],
+                        series: PROD_ACH_SERIES,
                         allowedTypes: ['bar', 'horizontal_bar', 'line', 'stepped', 'area', 'stepped_area'],
                       })
                     }
@@ -300,7 +305,7 @@ export function ProductionDashboard({
                 <StudioChart
                   data={achData as Array<Record<string, unknown>>}
                   xKey="productName"
-                  series={[{ key: 'pct', label: 'Achievement (%)', defaultColor: '#38bdf8' }]}
+                  series={PROD_ACH_SERIES}
                   config={chartConfigs.prod_achievement}
                   height={285}
                   yUnit="%"

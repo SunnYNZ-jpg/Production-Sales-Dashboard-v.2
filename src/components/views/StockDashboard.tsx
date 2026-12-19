@@ -58,9 +58,10 @@ export function StockDashboard({
   const rowPad = settings.global.tableDensity === 'compact' ? 'py-2' : 'py-3';
   const stockChartCfg = chartConfigs.stock_by_warehouse;
 
+  const warehouses = data?.warehouses;
   const stockSeries = useMemo<SeriesDescriptor[]>(() => {
-    if (!data) return [];
-    const bars: SeriesDescriptor[] = data.warehouses.map((w) => ({
+    if (!warehouses) return [];
+    const bars: SeriesDescriptor[] = warehouses.map((w) => ({
       key: w.key,
       label: w.name,
       defaultColor: w.defaultColor,
@@ -75,7 +76,7 @@ export function StockDashboard({
         role: 'line',
       },
     ];
-  }, [data]);
+  }, [warehouses]);
 
   const filteredRows = useMemo(() => {
     if (!data) return [];
