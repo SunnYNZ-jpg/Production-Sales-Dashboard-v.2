@@ -83,6 +83,7 @@ async function startServer() {
       }
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       provider: 'clerk',
       configured: Boolean(publishableKey && hasSecret && !instanceError),

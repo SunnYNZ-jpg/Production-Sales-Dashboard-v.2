@@ -31,11 +31,11 @@ function ClerkBootstrap() {
     setReady(false);
     async function loadAuthConfig() {
       try {
-        const res = await fetch('/api/config/auth');
+        const res = await fetch('/api/config/auth', { cache: 'no-store' });
         if (res.ok) {
           const data = (await res.json()) as AuthConfigResponse;
           if (!cancelled) {
-            if (!buildTimeKey && data.publishableKey) {
+            if (data.publishableKey) {
               setPublishableKey(data.publishableKey);
             }
             setHasSecretKey(Boolean(data.hasSecretKey));
@@ -74,6 +74,7 @@ function ClerkBootstrap() {
 
   return (
     <ClerkProvider
+      key={publishableKey}
       publishableKey={publishableKey}
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/"
